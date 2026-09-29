@@ -1,0 +1,47 @@
+[
+  {
+    "repo": "openFyde/project-openfyde-patches",
+    "commit": "66ac3c9011bfc19407e9e6ada6bf955cdc03568c",
+    "path": "sys-kernel/chromeos-kernel-6_1/files/040-add-ashmem.patch",
+    "file": "6_1-040-add-ashmem.patch",
+    "sha256": "dfaf52c3e603730e85666f2d5693e55e9bbc471e1cadd2a9f87e65047d1427bf",
+    "historical_match": true,
+    "url": "https://github.com/openFyde/project-openfyde-patches/blob/66ac3c9011bfc19407e9e6ada6bf955cdc03568c/sys-kernel/chromeos-kernel-6_1/files/040-add-ashmem.patch"
+  },
+  {
+    "repo": "openFyde/project-openfyde-patches",
+    "commit": "640d16dafd25d70b0990549ca868063b70dc1eb9",
+    "path": "sys-kernel/chromeos-kernel-6_6/files/063-altcall.patch",
+    "file": "6_6-063-altcall.patch",
+    "sha256": "2d3ec32bddf471ffb7a9e39a11d44e60fddcd9821a1881164de433aacb21c97e",
+    "historical_match": true,
+    "url": "https://github.com/openFyde/project-openfyde-patches/blob/640d16dafd25d70b0990549ca868063b70dc1eb9/sys-kernel/chromeos-kernel-6_6/files/063-altcall.patch"
+  },
+  {
+    "repo": "openFyde/project-openfyde-patches",
+    "commit": "640d16dafd25d70b0990549ca868063b70dc1eb9",
+    "path": "sys-kernel/chromeos-kernel-6_6/files/065-add-esdfs.patch",
+    "file": "6_6-065-add-esdfs.patch",
+    "sha256": "c465a3ec490810883fb7b11c0336457ae09afd5d84e64128a8ea8b92f12b2e9b",
+    "historical_match": true,
+    "url": "https://github.com/openFyde/project-openfyde-patches/blob/640d16dafd25d70b0990549ca868063b70dc1eb9/sys-kernel/chromeos-kernel-6_6/files/065-add-esdfs.patch"
+  },
+  {
+    "repo": "openFyde/project-openfyde-patches",
+    "commit": "640d16dafd25d70b0990549ca868063b70dc1eb9",
+    "path": "sys-kernel/chromeos-kernel-6_6/files/011-for-old-intel-graphic.patch",
+    "file": "6_6-011-for-old-intel-graphic.patch",
+    "sha256": "e37ef2e79ae93bbb739f6c917ed24427412aec4a02d5c48743a71707129d5a8e",
+    "historical_match": null,
+    "url": "https://github.com/openFyde/project-openfyde-patches/blob/640d16dafd25d70b0990549ca868063b70dc1eb9/sys-kernel/chromeos-kernel-6_6/files/011-for-old-intel-graphic.patch"
+  },
+  {
+    "repo": "openFyde/project-openfyde-patches",
+    "commit": "640d16dafd25d70b0990549ca868063b70dc1eb9",
+    "path": "sys-kernel/chromeos-kernel-6_6/files/029-fix-iwlwifi-firmware-loader.patch",
+    "file": "6_6-029-fix-iwlwifi-firmware-loader.patch",
+    "sha256": "aeec763fb984e7c80615fc220396f0d81467a58b56bb6ccc431ac16ed2c20433",
+    "historical_match": null,
+    "url": "https://github.com/openFyde/project-openfyde-patches/blob/640d16dafd25d70b0990549ca868063b70dc1eb9/sys-kernel/chromeos-kernel-6_6/files/029-fix-iwlwifi-firmware-loader.patch"
+  }
+]
