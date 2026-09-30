@@ -1,0 +1,33 @@
+--- a/scripts/install-startup-hook.sh
++++ b/scripts/install-startup-hook.sh
+@@ -16,14 +16,26 @@
+         if [ -n "$IPID" ]; then
+             BC=$(nsenter -t "$IPID" -m -p -U --root -- /system/bin/getprop sys.boot_completed 2>/dev/null)
+             if [ "$BC" = 1 ]; then
+-                sleep 5
+-                EVENTS=$(dmesg)
+-                if ! printf '%s\n' "$EVENTS" | grep -q 'KernelSU: on_post_fs_data!'; then
++                POST_FS=0
++                SERVICES=0
++                BOOT_COMPLETED=0
++                for attempt in $(seq 1 30); do
++                    EVENTS=$(dmesg)
++                    if printf '%s\n' "$EVENTS" | grep -Eq 'KernelSU: (on_post_fs_data!|post-fs-data triggered)'; then POST_FS=1; fi
++                    if printf '%s\n' "$EVENTS" | grep -qF 'KernelSU: services triggered'; then SERVICES=1; fi
++                    if printf '%s\n' "$EVENTS" | grep -qF 'KernelSU: on_boot_completed!'; then BOOT_COMPLETED=1; fi
++                    if [ "$POST_FS" = 1 ] && [ "$SERVICES" = 1 ] && [ "$BOOT_COMPLETED" = 1 ]; then break; fi
++                    sleep 1
++                done
++                if [ "$POST_FS" = 0 ]; then
+                     echo "$(date -Is) boot_id=$BOOT fallback post-fs-data" >> "$LOG"
+                     nsenter -t "$IPID" -m -p -U --root -- /data/adb/ksud post-fs-data >> "$LOG" 2>&1 || exit 1
++                fi
++                if [ "$SERVICES" = 0 ]; then
++                    echo "$(date -Is) boot_id=$BOOT fallback services" >> "$LOG"
+                     nsenter -t "$IPID" -m -p -U --root -- /data/adb/ksud services >> "$LOG" 2>&1 || exit 1
+                 fi
+-                if ! printf '%s\n' "$EVENTS" | grep -q 'KernelSU: on_boot_completed!'; then
++                if [ "$BOOT_COMPLETED" = 0 ]; then
+                     echo "$(date -Is) boot_id=$BOOT fallback boot-completed" >> "$LOG"
+                     nsenter -t "$IPID" -m -p -U --root -- /data/adb/ksud boot-completed >> "$LOG" 2>&1 || exit 1
+                 fi

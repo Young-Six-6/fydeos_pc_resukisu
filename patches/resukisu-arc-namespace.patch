@@ -1,0 +1,410 @@
+diff --git a/kernel/compat/kernel_compat.h b/kernel/compat/kernel_compat.h
+index 79cc9ff06741b45562c7898890fa50daa157e581..6b58ddcc834dff5fa0aae0355bc25802f873107a 100644
+--- a/kernel/compat/kernel_compat.h
++++ b/kernel/compat/kernel_compat.h
+@@ -12,6 +12,7 @@
+ #include <linux/ptrace.h>
+ #include <linux/syscalls.h>
+ #include "arch.h"
++#include "ksu_uid.h"
+ 
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0)
+ #if defined(__aarch64__)
+diff --git a/kernel/feature/selinux_hide.c b/kernel/feature/selinux_hide.c
+index a57ed013f7da086b56eb2924e3aa3ddef7c8a3e2..5fd6a75951d69692916cc2a79bec55f6b7e4e565 100644
+--- a/kernel/feature/selinux_hide.c
++++ b/kernel/feature/selinux_hide.c
+@@ -138,7 +138,7 @@ static write_op_fn orig_context_write, orig_access_write;
+ static ssize_t my_write_context(struct file *file, char *buf, size_t size)
+ {
+     // apply to all app uids
+-    if (likely(ksu_get_uid_t(current_uid()) < 10000)) {
++    if (likely(ksu_task_uid() < 10000)) {
+         return orig_context_write(file, buf, size);
+     }
+     char *canon = NULL;
+@@ -209,7 +209,7 @@ out:
+ static ssize_t my_write_access(struct file *file, char *buf, size_t size)
+ {
+     // apply to all app uids
+-    if (likely(ksu_get_uid_t(current_uid()) < 10000)) {
++    if (likely(ksu_task_uid() < 10000)) {
+         return orig_access_write(file, buf, size);
+     }
+     char *scon = NULL, *tcon = NULL;
+@@ -307,7 +307,7 @@ int __nocfi ksu_handle_selinux_setprocattr(struct task_struct *p, char *name, vo
+     int error;
+     u32 mysid, sid;
+     char *str = value;
+-    if (likely(ksu_get_uid_t(current_uid()) < 10000)) {
++    if (likely(ksu_task_uid() < 10000)) {
+         goto call_orig;
+     }
+ 
+@@ -358,7 +358,7 @@ typedef int (*sel_open_handle_status_fn)(struct inode *inode, struct file *filp)
+ static sel_open_handle_status_fn orig_sel_open_handle_status, *sel_open_handle_status_slot;
+ static int my_sel_open_handle_status(struct inode *inode, struct file *filp)
+ {
+-    if (likely(ksu_get_uid_t(current_uid()) >= 10000 && ksu_selinux_hide_enabled)) {
++    if (likely(ksu_task_uid() >= 10000 && ksu_selinux_hide_enabled)) {
+         void *data;
+         mutex_lock(ksu_selinux_status_lock);
+         data = fake_status;
+diff --git a/kernel/feature/sucompat.c b/kernel/feature/sucompat.c
+index 8dbbd847a0e059397f96351e4fef124b775b169c..74c408a943e078333b61149758b24f704812a737 100644
+--- a/kernel/feature/sucompat.c
++++ b/kernel/feature/sucompat.c
+@@ -162,7 +162,7 @@ long ksu_handle_faccessat_sucompat_internal(int orig_nr, struct pt_regs *regs)
+     long ret;
+     const struct cred *old_cred;
+ 
+-    if (!ksu_is_allow_uid_for_current(ksu_get_uid_t(current_uid()))) {
++    if (!ksu_is_allow_uid_for_current(ksu_task_uid())) {
+         goto do_orig_facessat;
+     }
+ 
+@@ -197,7 +197,7 @@ long ksu_handle_stat_sucompat_internal(int orig_nr, struct pt_regs *regs)
+     long ret;
+     const struct cred *old_cred;
+ 
+-    if (!ksu_is_allow_uid_for_current(ksu_get_uid_t(current_uid()))) {
++    if (!ksu_is_allow_uid_for_current(ksu_task_uid())) {
+         goto do_orig_stat;
+     }
+ 
+@@ -247,7 +247,7 @@ static long ksu_handle_execve_sucompat_common_internal(const char __user **filen
+     if (unlikely(!filename_user))
+         goto do_orig_execve;
+ 
+-    if (!ksu_is_allow_uid_for_current(ksu_get_uid_t(current_uid())))
++    if (!ksu_is_allow_uid_for_current(ksu_task_uid()))
+         goto do_orig_execve;
+ 
+     addr = untagged_addr((unsigned long)*filename_user);
+@@ -346,7 +346,7 @@ static inline int do_ksu_handle_execveat_sucompat(int *fd, const char *filename,
+ {
+     struct ksu_sulog_pending_event *pending_sucompat = NULL;
+     struct path kpath;
+-    bool is_allowed = ksu_is_allow_uid_for_current(ksu_get_uid_t(current_uid()));
++    bool is_allowed = ksu_is_allow_uid_for_current(ksu_task_uid());
+ 
+ #ifdef KSU_COMPAT_USE_STATIC_KEY
+     // Yep, maybe someusers love turn off sucompat <- idk how they managed to keep using it
+@@ -467,7 +467,7 @@ skip_check:
+     }
+ #endif
+ 
+-    if (ksu_get_uid_t(current_uid()) == 0) {
++    if (ksu_task_uid() == 0) {
+         pending_root_execve =
+             ksu_sulog_capture_root_execve_manual(filename, *((struct user_arg_ptr *)argv), GFP_KERNEL);
+     }
+@@ -576,7 +576,7 @@ int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
+     }
+ #endif
+ 
+-    if (!ksu_is_allow_uid_for_current(ksu_get_uid_t(current_uid())))
++    if (!ksu_is_allow_uid_for_current(ksu_task_uid()))
+         return 0;
+ 
+     ksu_strncpy_from_user_nofault(path, *filename_user, sizeof(path));
+@@ -611,7 +611,7 @@ int ksu_handle_stat(int *dfd, struct filename **filename, int *flags)
+         return 0;
+     }
+ 
+-    if (!ksu_is_allow_uid_for_current(ksu_get_uid_t(current_uid())))
++    if (!ksu_is_allow_uid_for_current(ksu_task_uid()))
+         return 0;
+ 
+     if (unlikely(IS_ERR(*filename) || (*filename)->name == NULL)) {
+@@ -661,7 +661,7 @@ int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags)
+         return 0;
+     }
+ 
+-    if (!ksu_is_allow_uid_for_current(ksu_get_uid_t(current_uid())))
++    if (!ksu_is_allow_uid_for_current(ksu_task_uid()))
+         return 0;
+ 
+     ksu_strncpy_from_user_nofault(path, *filename_user, sizeof(path));
+diff --git a/kernel/hook/setuid_hook.c b/kernel/hook/setuid_hook.c
+index 7eb2de3f5a347ed0cf91be1f074882b947da0791..327f2b5ed8ddd92b43dc239c1f86af2e75ee8148 100644
+--- a/kernel/hook/setuid_hook.c
++++ b/kernel/hook/setuid_hook.c
+@@ -184,7 +184,7 @@ int ksu_handle_setresuid(uid_t ruid, uid_t euid, uid_t suid)
+     return 0; // dummy hook here
+ #else
+     // we rely on the fact that zygote always call setresuid(3) with same uids
+-    return ksu_handle_setuid(ruid, ksu_get_uid_t(current_uid()));
++    return ksu_handle_setuid(ruid, ksu_task_uid());
+ #endif
+ }
+ 
+diff --git a/kernel/hook/syscall_event_bridge.c b/kernel/hook/syscall_event_bridge.c
+index 605e0626c77abdddf70558d6decf75894efd1e03..8763f60d9e1701a6550bfcc8a240b4730cb5b5da 100644
+--- a/kernel/hook/syscall_event_bridge.c
++++ b/kernel/hook/syscall_event_bridge.c
+@@ -89,7 +89,7 @@ static long __nocfi ksu_hook_execve_common(int orig_nr, const struct pt_regs *re
+         }
+     }
+ 
+-    if (current_euid().val == 0)
++    if (ksu_task_euid() == 0)
+         pending_root_execve = ksu_sulog_capture_root_execve_tracepoint(*filename_user, argv_user, GFP_KERNEL);
+ 
+     if (current->pid != 1 && current_is_init) {
+@@ -123,12 +123,12 @@ long __nocfi ksu_hook_execveat(int orig_nr, const struct pt_regs *regs)
+ 
+ long __nocfi ksu_hook_setresuid(int orig_nr, const struct pt_regs *regs)
+ {
+-    uid_t old_uid = ksu_get_uid_t(current_uid());
++    uid_t old_uid = ksu_task_uid();
+     long ret = ksu_syscall_table[orig_nr](regs);
+ 
+     if (ret < 0)
+         return ret;
+ 
+-    ksu_handle_setuid(ksu_get_uid_t(current_uid()), old_uid);
++    ksu_handle_setuid(ksu_task_uid(), old_uid);
+     return ret;
+ }
+diff --git a/kernel/include/ksu_uid.h b/kernel/include/ksu_uid.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..3391090666f3fb9106d1ff46a4b58f82e0d824fd
+--- /dev/null
++++ b/kernel/include/ksu_uid.h
+@@ -0,0 +1,24 @@
++#ifndef __KSU_UID_H
++#define __KSU_UID_H
++
++#include <linux/cred.h>
++#include <linux/types.h>
++#include <linux/uidgid.h>
++
++static inline uid_t ksu_task_uid(void)
++{
++    uid_t uid = from_kuid(current_user_ns(), current_uid());
++    if (uid == (uid_t)-1)
++        return current_uid().val;
++    return uid;
++}
++
++static inline uid_t ksu_task_euid(void)
++{
++    uid_t uid = from_kuid(current_user_ns(), current_euid());
++    if (uid == (uid_t)-1)
++        return current_euid().val;
++    return uid;
++}
++
++#endif /* __KSU_UID_H */
+diff --git a/kernel/manager/manager.c b/kernel/manager/manager.c
+index 793469e587bfdb92a6b60c1126b14da560317340..2dbe228ee0bb4dfea50b10615d050040a0d7db7b 100644
+--- a/kernel/manager/manager.c
++++ b/kernel/manager/manager.c
+@@ -46,7 +46,7 @@ bool ksu_is_manager_uid(u32 uid)
+ 
+ bool is_manager(void)
+ {
+-    return ksu_is_manager_uid(ksu_get_uid_t(current_uid()));
++    return ksu_is_manager_uid(ksu_task_uid());
+ }
+ 
+ void ksu_register_manager(u32 uid, u8 signature_index)
+@@ -78,7 +78,7 @@ void ksu_register_manager(u32 uid, u8 signature_index)
+ 
+     spin_unlock(&ksu_manager_list_write_lock);
+ 
+-    if (ksu_last_manager_appid == KSU_INVALID_APPID)
++    if (ksu_last_manager_appid == (u16)KSU_INVALID_APPID)
+         ksu_last_manager_appid = appid;
+     return;
+ }
+diff --git a/kernel/manager/manager_identity.h b/kernel/manager/manager_identity.h
+index 08d5e923a838fe25906bbfd9e2318567e197d656..d1c4d983cb6bd2ef2a9c9e49a9fd99e1267dbc29 100644
+--- a/kernel/manager/manager_identity.h
++++ b/kernel/manager/manager_identity.h
+@@ -17,7 +17,7 @@ static inline void ksu_mark_manager(u32 uid)
+ 
+ static inline bool is_manager(void)
+ {
+-    return ksu_get_uid_t(current_uid()) == 0;
++    return ksu_task_uid() == 0;
+ }
+ 
+ static inline bool ksu_is_manager_appid(u16 appid)
+diff --git a/kernel/manager/throne_tracker.c b/kernel/manager/throne_tracker.c
+index d487fc8d60a3b10d386352019a8813be69691f20..95bdb6c157c139534b33f6c651e67b9be6589e64 100644
+--- a/kernel/manager/throne_tracker.c
++++ b/kernel/manager/throne_tracker.c
+@@ -388,7 +388,7 @@ void ksu_handle_rename(struct dentry *old_dentry, struct dentry *new_dentry)
+     }
+ 
+     // skip non system uid
+-    if (ksu_get_uid_t(current_uid()) != 1000) {
++    if (ksu_task_uid() != 1000) {
+         return;
+     }
+ 
+diff --git a/kernel/policy/app_profile.c b/kernel/policy/app_profile.c
+index 540b721a1732571b5956f74090a34a8306d78e38..255449a80c8183bcc6171ab2cdf155b6e7d85fbe 100644
+--- a/kernel/policy/app_profile.c
++++ b/kernel/policy/app_profile.c
+@@ -35,12 +35,6 @@
+ #include "hook/tp_marker.h"
+ #endif
+ 
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0)
+-static struct group_info root_groups = { .usage = REFCOUNT_INIT(2) };
+-#else
+-static struct group_info root_groups = { .usage = ATOMIC_INIT(2) };
+-#endif
+-
+ static void setup_groups(struct root_profile *profile, struct cred *cred)
+ {
+     if (profile->groups_count > KSU_MAX_GROUPS) {
+@@ -48,14 +42,6 @@ static void setup_groups(struct root_profile *profile, struct cred *cred)
+         return;
+     }
+ 
+-    if (profile->groups_count == 1 && profile->groups[0] == 0) {
+-        // setgroup to root and return early.
+-        if (cred->group_info)
+-            put_group_info(cred->group_info);
+-        cred->group_info = get_group_info(&root_groups);
+-        return;
+-    }
+-
+     u32 ngroups = profile->groups_count;
+     struct group_info *group_info = groups_alloc(ngroups);
+     if (!group_info) {
+@@ -171,7 +157,7 @@ int escape_with_root_profile(void)
+         return -ENOMEM;
+     }
+ 
+-    if (ksu_get_uid_t(current_euid()) == 0) {
++    if (ksu_task_euid() == 0) {
+         pr_warn("Already root, don't escape!\n");
+         goto out_abort_creds;
+     }
+@@ -183,15 +169,24 @@ int escape_with_root_profile(void)
+ 
+     profile = ksu_get_root_profile(ksu_get_uid_t(cred->uid));
+ 
+-    ksu_get_uid_t(cred->uid) = profile->uid;
+-    ksu_get_uid_t(cred->suid) = profile->uid;
+-    ksu_get_uid_t(cred->euid) = profile->uid;
+-    ksu_get_uid_t(cred->fsuid) = profile->uid;
++    /* Profiles store Android-visible IDs; credentials store kernel IDs. */
++    kuid_t mapped_uid = make_kuid(current_user_ns(), profile->uid);
++    kgid_t mapped_gid = make_kgid(current_user_ns(), profile->gid);
++    if (!uid_valid(mapped_uid) || !gid_valid(mapped_gid)) {
++        pr_warn("root profile uid/gid unmapped in current user namespace\n");
++        ret = -EINVAL;
++        goto out_abort_creds;
++    }
++
++    cred->uid = mapped_uid;
++    cred->suid = mapped_uid;
++    cred->euid = mapped_uid;
++    cred->fsuid = mapped_uid;
+ 
+-    ksu_get_uid_t(cred->gid) = profile->gid;
+-    ksu_get_uid_t(cred->fsgid) = profile->gid;
+-    ksu_get_uid_t(cred->sgid) = profile->gid;
+-    ksu_get_uid_t(cred->egid) = profile->gid;
++    cred->gid = mapped_gid;
++    cred->fsgid = mapped_gid;
++    cred->sgid = mapped_gid;
++    cred->egid = mapped_gid;
+     cred->securebits = 0;
+ 
+     BUILD_BUG_ON(sizeof(profile->capabilities.effective) != sizeof(kernel_cap_t));
+diff --git a/kernel/sulog/event.c b/kernel/sulog/event.c
+index 829bf10d9eee8a157dc98353443ada26eb34fa60..2790bb1712da7794ca8e25cc9693286b9cd1f59b 100644
+--- a/kernel/sulog/event.c
++++ b/kernel/sulog/event.c
+@@ -107,8 +107,8 @@ static void ksu_sulog_fill_task_info(struct ksu_sulog_event *event, __u16 event_
+     event->pid = task_pid_nr(current);
+     event->tgid = task_tgid_nr(current);
+     event->ppid = task_ppid_nr(current);
+-    event->uid = ksu_get_uid_t(current_uid());
+-    event->euid = ksu_get_uid_t(current_euid());
++    event->uid = ksu_task_uid();
++    event->euid = ksu_task_euid();
+     get_task_comm(event->comm, current);
+ }
+ 
+diff --git a/kernel/supercall/dispatch.c b/kernel/supercall/dispatch.c
+index 95373100cef61ce58fd843a76ddc905921dbfa46..cca28640b04826d484522584bc558a3acdff40d1 100644
+--- a/kernel/supercall/dispatch.c
++++ b/kernel/supercall/dispatch.c
+@@ -45,8 +45,8 @@ static int do_grant_root(void __user *arg)
+ {
+     int ret;
+     // we already checked the uid above in allowed_for_su().
+-    __u32 audit_uid = ksu_get_uid_t(current_uid());
+-    __u32 audit_euid = ksu_get_uid_t(current_euid());
++    __u32 audit_uid = ksu_task_uid();
++    __u32 audit_euid = ksu_task_euid();
+ 
+     pr_info("allow root for: %d\n", audit_uid);
+     ret = escape_with_root_profile();
+@@ -1402,7 +1402,7 @@ long ksu_supercall_handle_ioctl(const struct file *filp, unsigned int cmd, void
+     int i;
+ 
+ #ifdef CONFIG_KSU_DEBUG
+-    pr_info("ksu ioctl: cmd=0x%x from uid=%d\n", cmd, ksu_get_uid_t(current_uid()));
++    pr_info("ksu ioctl: cmd=0x%x from uid=%d\n", cmd, ksu_task_uid());
+ #endif
+ 
+     for (i = 0; ksu_ioctl_handlers[i].handler; i++) {
+@@ -1410,7 +1410,7 @@ long ksu_supercall_handle_ioctl(const struct file *filp, unsigned int cmd, void
+             // Check permission first
+             if (ksu_ioctl_handlers[i].perm_check && !ksu_ioctl_handlers[i].perm_check() &&
+                 !(ksu_ioctl_handlers[i].allow_su_session && ksu_is_su_session_fd(filp))) {
+-                pr_warn("ksu ioctl: permission denied for cmd=0x%x uid=%d\n", cmd, ksu_get_uid_t(current_uid()));
++                pr_warn("ksu ioctl: permission denied for cmd=0x%x uid=%d\n", cmd, ksu_task_uid());
+                 return -EPERM;
+             }
+             // Execute handler
+diff --git a/kernel/supercall/perm.c b/kernel/supercall/perm.c
+index 18966c3503931fd2d1ca77847e1664d4e7699976..cac16c3e0f502e59ed69c5f39d8cae87d43f42f5 100644
+--- a/kernel/supercall/perm.c
++++ b/kernel/supercall/perm.c
+@@ -13,12 +13,12 @@ bool only_manager(void)
+ 
+ bool only_root(void)
+ {
+-    return ksu_get_uid_t(current_uid()) == 0;
++    return ksu_task_uid() == 0;
+ }
+ 
+ bool manager_or_root(void)
+ {
+-    return ksu_get_uid_t(current_uid()) == 0 || is_manager();
++    return ksu_task_uid() == 0 || is_manager();
+ }
+ 
+ bool always_allow(void)
+@@ -28,7 +28,7 @@ bool always_allow(void)
+ 
+ bool allowed_for_su(void)
+ {
+-    bool is_allowed = is_manager() || ksu_is_allow_uid_for_current(ksu_get_uid_t(current_uid()));
++    bool is_allowed = is_manager() || ksu_is_allow_uid_for_current(ksu_task_uid());
+ 
+     return is_allowed;
+ }
+diff --git a/kernel/supercall/supercall.c b/kernel/supercall/supercall.c
+index ca43b5a3d55a7bf751ba238dd7cfc93615813a2a..43e66109d1c897f1043516bd51f6f2ec80354f08 100644
+--- a/kernel/supercall/supercall.c
++++ b/kernel/supercall/supercall.c
+@@ -142,7 +142,7 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user
+ 
+     // other sys_reboot extensions are fully require uid 0,
+     // so let's check it before
+-    if (ksu_get_uid_t(current_uid()) != 0)
++    if (ksu_task_uid() != 0)
+         return 0;
+ 
+ #ifdef CONFIG_KSU_TOOLKIT_SUPPORT

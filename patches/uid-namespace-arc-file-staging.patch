@@ -1,0 +1,35 @@
+--- a/scripts/deploy-pc.sh
++++ b/scripts/deploy-pc.sh
+@@ -34,6 +34,7 @@
+         echo 'Deployment failed; restoring backup.'
+         bash "$PKG/scripts/rollback-pc.sh" "$BACKUP" || echo "RESTORE FAILED: use $BACKUP manually. Do not reboot yet."
+     fi
++    rm -rf -- "$STAGE"
+     echo "stage=$STAGE exit=$rc"
+ }
+ trap cleanup EXIT
+@@ -79,10 +80,9 @@
+ IPID=$(pgrep -f '^/system/bin/init' | head -1)
+ test -n "$IPID"
+ # Install the manager first. No new daemon lifecycle events run on the old kernel.
+-install -m 644 "$PKG/bin/ReSukiSU_Manager.apk" "$STAGE/ReSukiSU_Manager.apk"
+-cp "$STAGE/ReSukiSU_Manager.apk" "/proc/$IPID/root/data/local/tmp/ReSukiSU_Manager.apk"
+-nsenter -t "$IPID" -m -p -U --root -- /system/bin/sh -c '
++cat "$PKG/bin/ReSukiSU_Manager.apk" | nsenter -t "$IPID" -m -p -U --root -- /system/bin/sh -c '
+     set -e
++    /system/bin/cat > /data/local/tmp/ReSukiSU_Manager.apk
+     chown 0:0 /data/local/tmp/ReSukiSU_Manager.apk
+     chmod 644 /data/local/tmp/ReSukiSU_Manager.apk
+     restorecon /data/local/tmp/ReSukiSU_Manager.apk
+@@ -101,9 +101,8 @@
+ cp "$D/vmlinuz.A" "$MNT/syslinux/vmlinuz.$SLOT.new"
+ sync
+ mv -f "$MNT/syslinux/vmlinuz.$SLOT.new" "$MNT/syslinux/vmlinuz.$SLOT"
+-# Android ownership is applied inside its user namespace, never as host UID 0.
+-cp "$PKG/bin/ksud-x86_64-resukisu-35203" "/proc/$IPID/root/data/local/tmp/ksud-pc-new"
+-nsenter -t "$IPID" -m -p -U --root -- /system/bin/sh -c '
++cat "$PKG/bin/ksud-x86_64-resukisu-35203" | nsenter -t "$IPID" -m -p -U --root -- /system/bin/sh -c '
+     set -e
++    /system/bin/cat > /data/local/tmp/ksud-pc-new
+     mkdir -p /data/adb
+     chown 0:0 /data/adb
