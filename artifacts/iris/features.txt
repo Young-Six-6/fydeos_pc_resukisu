@@ -1,0 +1,3 @@
+ffffffff814bd340 T susfs_set_uname
+ffffffff81c33510 T ksu_handle_execveat
+ffffffff81c41e80 T ksu_handle_sys_reboot

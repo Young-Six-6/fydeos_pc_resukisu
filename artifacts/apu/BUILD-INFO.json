@@ -1,0 +1,14 @@
+{
+  "variant": "apu",
+  "kernelrelease": "6.12.54-01180-gb4e10020ba49-dirty",
+  "build": 33,
+  "source": "b4e10020ba49ded48a0e34144c5eb2fbc813cc2b",
+  "platform_tree": "0b272f68d6b6f432fb7d1f93acbfcc620b6142cf",
+  "resukisu_commit": "8770c7e324a22895703c4916b8a16520e0b81c79",
+  "resukisu_version": 35203,
+  "susfs": "v2.3.0",
+  "modules": 1575,
+  "compiler": "Android (12833971, +pgo, +bolt, +lto, +mlgo, based on r536225) clang version 19.0.1 (https://android.googlesource.com/toolchain/llvm-project b3a530ec6537146650e42be89f1089e9a3588460)",
+  "pahole": "v1.25",
+  "vermagic": "6.12.54-01180-gb4e10020ba49-dirty SMP preempt mod_unload "
+}
