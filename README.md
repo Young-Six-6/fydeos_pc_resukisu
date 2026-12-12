@@ -1,5 +1,7 @@
 # ReSukiSU + SUSFS：FydeOS PC Iris / AMD
 
+注意：此仓库包含agent生成内容，未经人工逐行核对，部署推荐令agent代工
+
 本仓库对应 FydeOS for PC v23.0-SP1 x86_64，内核 `6.12.54-01180-gb4e10020ba49-dirty`，ReSukiSU 35203 / UAPI 5，SUSFS v2.3.0。
 
 | 变体 | 内核与配套模块 | 状态 |
